@@ -113,6 +113,8 @@ const HARNESSES =
   "Cline & Roo-Code · Windsurf · OpenCode · Grok · Kimi · Qwen · DeepSeek · " +
   "MiniMax · Zhipu · Manus · Hermes · OpenClaw · Herdr · Pi";
 
+const RECEIPT_INIT_CMD = "npx -y agentworth@latest repo receipt init --write";
+
 function CopyBlock({ cmd, id }: { cmd: string; id: string }) {
   const [copied, setCopied] = useState(false);
 
@@ -375,6 +377,40 @@ export const LandingPage: React.FC = () => {
                 <code>claude mcp add agentworth -- agentworth mcp</code>.
               </p>
             </div>
+          </div>
+        </section>
+
+        <section className="evidence-band wrap reveal" aria-labelledby="evidence-title">
+          <div>
+            <p className="evidence-eyebrow">For pull-request review</p>
+            <h2 id="evidence-title">Put the proof next to the diff.</h2>
+            <p>
+              AgentWorth / Evidence adds a signed Work Receipt to the commits
+              you push. The pull-request check separates what CI verified,
+              what the author&rsquo;s machine attested, and what was only
+              claimed.
+            </p>
+            <p className="evidence-privacy">
+              The receipt carries hashes, enums, counts, and timestamps.
+              Prompts, transcripts, file contents, and absolute paths stay on
+              the author&rsquo;s machine.
+            </p>
+            <a
+              className="evidence-link"
+              href="/docs/learn/evidence-check/"
+              onClick={() => trackEvent("evidence_docs_opened", { position: "landing" })}
+            >
+              Read how the evidence check works <span aria-hidden="true">→</span>
+            </a>
+          </div>
+          <div className="evidence-setup">
+            <p className="evidence-step">01 / Opt in for this repository</p>
+            <CopyBlock cmd={RECEIPT_INIT_CMD} id="evidence-setup" />
+            <p>
+              This writes the workflow and pre-push hook only after explicit
+              repository consent. Review the generated files, commit them,
+              then open a pull request.
+            </p>
           </div>
         </section>
 

@@ -563,6 +563,81 @@ h1 .setup {
 }
 
 /* =========================================================================
+   Evidence — the team path. It is one workflow, not a second product.
+   ========================================================================= */
+.evidence-band {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(300px, 0.92fr);
+  gap: clamp(32px, 6vw, 80px);
+  align-items: start;
+  padding: clamp(48px, 7vw, 88px) 0;
+  border-top: 1px solid var(--mv-border);
+  border-bottom: 1px solid var(--mv-border);
+}
+@media (max-width: 800px) {
+  .evidence-band {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.evidence-eyebrow,
+.evidence-step {
+  margin: 0 0 14px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--mv-faint);
+}
+.evidence-band h2 {
+  margin: 0 0 18px;
+  max-width: 14ch;
+  font-size: clamp(1.8rem, 1.35rem + 2vw, 2.8rem);
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+  font-weight: 700;
+  color: var(--mv-ink);
+  text-wrap: balance;
+}
+.evidence-band p:not(.evidence-eyebrow):not(.evidence-step) {
+  max-width: 53ch;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--mv-text);
+}
+.evidence-band .evidence-privacy {
+  margin-top: 14px;
+  color: var(--mv-muted);
+}
+.evidence-link {
+  display: inline-flex;
+  gap: 7px;
+  margin-top: 22px;
+  color: var(--mv-ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-decoration-color: var(--mv-accent-border);
+  text-underline-offset: 4px;
+}
+.evidence-link:hover {
+  color: var(--mv-accent);
+}
+.evidence-setup {
+  padding: 22px;
+  border: 1px solid var(--mv-border);
+  border-radius: 12px;
+  background: var(--mv-surface);
+}
+.evidence-setup .install {
+  max-width: none;
+  margin: 0 0 16px;
+}
+.evidence-setup .install code {
+  font-size: 12px;
+}
+
+/* =========================================================================
    Close — the page ends on the command
    ========================================================================= */
 .close {
