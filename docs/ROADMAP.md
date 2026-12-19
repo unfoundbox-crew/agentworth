@@ -134,6 +134,7 @@ packageManager edit was left untouched.
 | :--- | :--- | :--- |
 | P1 | P3 dogfood | Implementation merged; this audit has no confirmed dogfood acceptance. Record the receipt before requesting P4 |
 | P1 | Capability / outcome measurements | Capability matrix remains a dated 2026-09-30 measurement. Refresh after relevant parser or predicate changes; do not present old counts as current |
+| P1 | Adoption and commercial discovery | `docs/specs/adoption-mrr.md` is proposed. Run 10 buyer interviews and secure 3 paid-pilot commitments before any hosted control-plane build |
 | P2 | Done gate | `done-gate.md` proposed; `session_gate` not implemented |
 | P2 | Efficiency receipts | `fanout_reads`, `repeat_check`, and `window receipt` remain proposed |
 | P2 | Agent bus | Messages, claims, and send/inbox/ack remain proposed |

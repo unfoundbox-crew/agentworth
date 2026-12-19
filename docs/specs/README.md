@@ -11,6 +11,7 @@ current release work.
 
 | Spec | Status | PR |
 | :--- | :--- | :--- |
+| `adoption-mrr.md` | proposed 2026-12-19; discovery plan only, no cloud build authorized | — |
 | `agent-bus.md` | proposed 2026-09-07, not built | — |
 | `app-merge.md` | product call locked 2026-09-30; P1-P3 implementation merged; P3 dogfood pending confirmation; P4/P5 blocked | #204, #205, #212, #218, #219, #222, #223, #225 |
 | `app-merge-p3-parity.md` | implementation merged; dogfood pending confirmation | #217, #218, #219, #222, #223, #225 |
