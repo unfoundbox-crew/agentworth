@@ -75,7 +75,7 @@ These thresholds are operating triggers, not claims about typical open-source co
 
 ### Source of truth
 
-Keep a weekly append-only scorecard with the calendar week, extraction time, tool query or export, numerator, denominator, exclusions, owner, and decision. Do not combine an aggregate repository count with cloud-account counts in one rate. Keep anonymous discovery metrics separate from identified sales data.
+Keep the weekly append-only scorecard in `docs/market/adoption-scorecard.md` with the calendar week, extraction time, tool query or export, numerator, denominator, exclusions, owner, and decision. Do not combine an aggregate repository count with cloud-account counts in one rate. Keep anonymous discovery metrics separate from identified sales data.
 
 For cloud workspaces, record product events only after workspace consent:
 
