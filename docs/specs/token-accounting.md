@@ -68,7 +68,7 @@ cost_weighted_tokens = input + output + 1.25 x cache_creation + 0.1 x cache_read
 
 Those are Anthropic's published prompt-caching multipliers relative to the base
 input price, verified 2026-09-10 against
-<https://platform.claude.com/docs/en/docs/build-with-claude/prompt-caching>.
+<https://platform.claude.com/docs/en/build-with-claude/prompt-caching>.
 
 What it is not:
 
