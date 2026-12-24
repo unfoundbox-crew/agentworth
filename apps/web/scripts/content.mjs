@@ -61,6 +61,10 @@ function linkPrNumbers(html) {
  * sections of bullets. Anything before the first version heading is the
  * file's preamble and is dropped — the page writes its own.
  */
+// Historical releases in CHANGELOG.md that have no git tag / GitHub Release
+// (0.1.1 was published to npm without a git tag; 0.1.2 was squashed into v0.1.3).
+const UNTAGGED_RELEASES = new Set(['0.1.1', '0.1.2']);
+
 export function parseChangelog() {
   const raw = readFileSync(path.join(repoRoot, 'CHANGELOG.md'), 'utf8');
   const lines = raw.split('\n');
@@ -85,6 +89,7 @@ export function parseChangelog() {
         version: version[1],
         date: version[2],
         id: `v${version[1]}`,
+        hasTag: !UNTAGGED_RELEASES.has(version[1]),
         sections: [],
       };
       releases.push(release);

@@ -105,10 +105,14 @@ export const ChangelogPage: React.FC = () => {
                     <time dateTime={latest.date}>{humanDate(latest.date)}</time>
                     <span aria-hidden="true">&middot;</span>
                     <span>{latest.changeCount} changes</span>
-                    <span aria-hidden="true">&middot;</span>
-                    <a href={`${REPO}/releases/tag/v${latest.version}`}>
-                      Release notes and binaries
-                    </a>
+                    {latest.hasTag && (
+                      <>
+                        <span aria-hidden="true">&middot;</span>
+                        <a href={`${REPO}/releases/tag/v${latest.version}`}>
+                          Release notes and binaries
+                        </a>
+                      </>
+                    )}
                   </p>
                 </div>
                 <ReleaseBody release={latest} />
@@ -126,8 +130,12 @@ export const ChangelogPage: React.FC = () => {
                       <time dateTime={r.date}>{humanDate(r.date)}</time>
                       <span aria-hidden="true">&middot;</span>
                       <span>{r.changeCount} changes</span>
-                      <span aria-hidden="true">&middot;</span>
-                      <a href={`${REPO}/releases/tag/v${r.version}`}>Tag</a>
+                      {r.hasTag && (
+                        <>
+                          <span aria-hidden="true">&middot;</span>
+                          <a href={`${REPO}/releases/tag/v${r.version}`}>Tag</a>
+                        </>
+                      )}
                     </p>
                   </div>
                   <ReleaseBody release={r} />
