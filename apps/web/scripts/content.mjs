@@ -25,13 +25,32 @@ const marked = new Marked({ gfm: true, breaks: false });
  * an earlier version of this happily linked every apostrophe on the site to
  * pull request 39.
  */
+// `#N` references that name another repository's issue, written the GitHub way
+// (`openai/codex#37883`). Linking those to this repo's /pull/ sent readers to a
+// pull request that does not exist here. Only the ones checked to resolve are
+// listed; any other `owner/repo#N` is left as plain text rather than guessed.
+const CROSS_REPO_ISSUES = {
+  'openai/codex': 'https://github.com/openai/codex/issues',
+  'anthropics/claude-code': 'https://github.com/anthropics/claude-code/issues',
+};
+
+// Numbers that are issues in this repository, not pull requests. GitHub answers
+// /pull/<issue> with a 302 to /issues/<issue>, which a crawler reports as a link
+// to a redirect.
+const REPO_ISSUES = new Set(['173']);
+
 function linkPrNumbers(html) {
   return html.replace(
-    /(<a\b[^>]*>.*?<\/a>)|(&#?[\w]+;)|#(\d{1,5})\b/gs,
-    (m, anchor, entity, num) =>
-      anchor || entity
-        ? m
-        : `<a class="pr" href="${REPO}/pull/${num}">#${num}</a>`
+    /(<a\b[^>]*>.*?<\/a>)|(&#?[\w]+;)|(?:\b([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+))?#(\d{1,5})\b/gs,
+    (m, anchor, entity, repo, num) => {
+      if (anchor || entity) return m;
+      if (repo) {
+        const base = CROSS_REPO_ISSUES[repo];
+        return base ? `<a href="${base}/${num}">${m}</a>` : m;
+      }
+      const kind = REPO_ISSUES.has(num) ? 'issues' : 'pull';
+      return `<a class="pr" href="${REPO}/${kind}/${num}">#${num}</a>`;
+    }
   );
 }
 
@@ -42,6 +61,10 @@ function linkPrNumbers(html) {
  * sections of bullets. Anything before the first version heading is the
  * file's preamble and is dropped — the page writes its own.
  */
+// Historical releases in CHANGELOG.md that have no git tag / GitHub Release
+// (0.1.1 was published to npm without a git tag; 0.1.2 was squashed into v0.1.3).
+const UNTAGGED_RELEASES = new Set(['0.1.1', '0.1.2']);
+
 export function parseChangelog() {
   const raw = readFileSync(path.join(repoRoot, 'CHANGELOG.md'), 'utf8');
   const lines = raw.split('\n');
@@ -66,6 +89,7 @@ export function parseChangelog() {
         version: version[1],
         date: version[2],
         id: `v${version[1]}`,
+        hasTag: !UNTAGGED_RELEASES.has(version[1]),
         sections: [],
       };
       releases.push(release);
