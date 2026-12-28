@@ -22,6 +22,7 @@ import {
   escapeXml,
   docPath,
 } from './content.mjs';
+import { seoFor } from './seo.mjs';
 import { readLockup, postCardSvg, renderSvgToPng } from './og-template.mjs';
 
 const dist = path.join(webRoot, 'dist');
@@ -57,6 +58,13 @@ const crumbs = (items) => ({
     item: it.url,
   })),
 });
+
+/**
+ * head(), with the route's search-result title/description overrides applied
+ * (scripts/seo.mjs). og: and twitter: tags reuse the same strings, so the
+ * social cards stay consistent with the search snippet.
+ */
+const seoHead = (route, opts) => head({ ...opts, ...seoFor(route, opts.title, opts.description) });
 
 // ------------------------------------------------------------------- heads
 
@@ -132,12 +140,68 @@ function head({
   return lines.map((l) => (l ? `    ${l}` : '')).join('\n');
 }
 
-function page(route, headHtml) {
+/**
+ * The content one route renders, in the shape of content.generated.json.
+ *
+ * The client bundle reads this instead of bundling every page's HTML (see
+ * vite.content-plugin.mjs). Everything a component might read on this route is
+ * kept whole; the heavy fields of other routes — docs and post `html`,
+ * changelog section `body`/`html`, reference `markdown` — are emptied, and
+ * docs `headings`, which only the build-time search index reads, are dropped.
+ * Sidebar titles, index descriptions, prev/next links and version strings stay,
+ * because shared chrome renders them on every page.
+ */
+function routeContent(route) {
+  const docMatch = route.match(/^\/docs\/(learn|specs|research)\/([^/]+)\/$/);
+  const postMatch = route.match(/^\/blog\/([^/]+)\/$/);
+  const slimDoc = (d) => {
+    const { headings, html, ...rest } = d;
+    const own = docMatch && docMatch[1] === d.section && docMatch[2] === d.slug;
+    return { ...rest, html: own ? html : '' };
+  };
+  const ownPost = postMatch && postMatch[1] !== 'rss.xml' ? postMatch[1] : null;
+  return {
+    releases:
+      route === '/changelog/'
+        ? releases.map((r) => ({
+            ...r,
+            sections: r.sections.map(({ body, ...s }) => s),
+          }))
+        : releases.map((r) => ({ ...r, sections: [] })),
+    posts: posts.map((p) => ({ ...p, html: p.slug === ownPost ? p.html : '' })),
+    reference: {
+      ...reference,
+      markdown: '',
+    },
+    docs: {
+      learn: docs.learn.map(slimDoc),
+      specs: docs.specs.map(slimDoc),
+      research: docs.research.map(slimDoc),
+    },
+    downloads,
+  };
+}
+
+// One file per route, named after the route directory: /docs/specs/wake/ reads
+// /page-data/docs/specs/wake.js, / reads /page-data/index.js, and the 404 reads
+// /page-data/404.js. A classic script, so it runs before the deferred module.
+const contentDataPath = (file) =>
+  `/page-data/${file === 'index.html' ? 'index' : file === '404.html' ? '404' : file.replace(/\/index\.html$/, '')}.js`;
+
+function writeRouteContent(route, file) {
+  const rel = contentDataPath(file).slice(1);
+  const json = JSON.stringify(routeContent(route)).replace(/</g, '\u003c');
+  write(rel, `window.__AW_CONTENT__=${json};\n`);
+  return contentDataPath(file);
+}
+
+function page(route, headHtml, dataSrc) {
   const app = render(route);
   return template
     .replace(/\s*<!--@dev-head-->[\s\S]*?<!--\/@dev-head-->/, '')
     .replace('    <!--@head-->', headHtml)
-    .replace('<!--@app-->', app);
+    .replace('<!--@app-->', app)
+    .replace(/\n  <\/body>/, () => `\n    <script src="${dataSrc}"></script>\n  </body>`);
 }
 
 // ------------------------------------------------------------------ routes
@@ -211,7 +275,7 @@ const pages = [];
 pages.push({
   route: '/',
   file: 'index.html',
-  head: head({
+  head: seoHead('/', {
     title: "AgentWorth — you're burning tokens you can't see. Archie reads the receipts.",
     description:
       "Which model made the mistake, what it cost, which run to trust. AgentWorth reads the session logs your AI coding agents already left on disk and turns every run into a receipt: tokens, cost, blunders, and what was verified. 21 harnesses, local-first, your data never leaves your machine.",
@@ -226,7 +290,7 @@ pages.push({
 pages.push({
   route: '/changelog/',
   file: 'changelog/index.html',
-  head: head({
+  head: seoHead('/changelog/', {
     title: `Changelog — AgentWorth ${releases[0].version} and every release before it`,
     description: `What changed in each AgentWorth release, with the pull request behind every line. Latest: ${releases[0].version}, ${humanDate(releases[0].date)}, ${releases[0].changeCount} changes.`,
     canonical: `${SITE}/changelog/`,
@@ -258,7 +322,7 @@ pages.push({
 pages.push({
   route: '/docs/',
   file: 'docs/index.html',
-  head: head({
+  head: seoHead('/docs/', {
     title: 'Docs — AgentWorth',
     description: `Guides, the generated CLI/API/MCP reference, the specs behind every feature, and the research that fed them. ${docs.learn.length} guides, ${docs.specs.length} specs, ${docs.research.length} research memos, and v${reference.version} of the reference.`,
     canonical: `${SITE}/docs/`,
@@ -306,7 +370,7 @@ for (const idx of SECTION_INDEXES) {
   pages.push({
     route: `/docs/${idx.section}/`,
     file: `docs/${idx.section}/index.html`,
-    head: head({
+    head: seoHead(`/docs/${idx.section}/`, {
       title: idx.title,
       description: idx.description,
       canonical: `${SITE}/docs/${idx.section}/`,
@@ -348,7 +412,7 @@ for (const doc of allDocs) {
   pages.push({
     route: docPath(doc.section, doc.slug),
     file: `docs/${doc.section}/${doc.slug}/index.html`,
-    head: head({
+    head: seoHead(docPath(doc.section, doc.slug), {
       title: `${doc.title} — AgentWorth docs`,
       description: doc.description || `${doc.title}, from the AgentWorth documentation.`,
       canonical: url,
@@ -359,10 +423,11 @@ for (const doc of allDocs) {
           '@graph': [
             ORG,
             {
-              '@type': 'TechArticle',
+              '@type': ['TechArticle', 'Article'],
               '@id': `${url}#article`,
               headline: doc.title,
-              description: doc.description || undefined,
+              author: { '@type': 'Organization', name: 'AgentWorth', url: `${SITE}/` },
+              description: seoFor(docPath(doc.section, doc.slug), '', doc.description || `${doc.title}, from the AgentWorth documentation.`).description,
               url,
               mainEntityOfPage: { '@type': 'WebPage', '@id': url },
               about: { '@id': `${SITE}/#software` },
@@ -385,7 +450,7 @@ for (const doc of allDocs) {
 pages.push({
   route: '/docs/reference/',
   file: 'docs/reference/index.html',
-  head: head({
+  head: seoHead('/docs/reference/', {
     title: `Reference — CLI, API, and MCP tools (AgentWorth ${reference.version})`,
     description: `Every agentworth subcommand and flag, every local API route, and every MCP tool with its schema -- generated from the code, not hand-written. v${reference.version}, ${reference.cli.length} commands, ${reference.api.length} routes, ${reference.mcp.length} MCP tools.`,
     canonical: `${SITE}/docs/reference/`,
@@ -396,10 +461,13 @@ pages.push({
         '@graph': [
           ORG,
           {
-            '@type': 'TechArticle',
+            '@type': ['TechArticle', 'Article'],
             '@id': `${SITE}/docs/reference/#article`,
             headline: 'AgentWorth reference: CLI, API, and MCP tools',
+            description: seoFor('/docs/reference/', '', '').description || undefined,
             url: `${SITE}/docs/reference/`,
+            mainEntityOfPage: { '@type': 'WebPage', '@id': `${SITE}/docs/reference/` },
+            author: { '@type': 'Organization', name: 'AgentWorth', url: `${SITE}/` },
             dateModified: reference.generatedDate,
             about: { '@id': `${SITE}/#software` },
             publisher: { '@id': `${SITE}/#org` },
@@ -418,7 +486,7 @@ pages.push({
 pages.push({
   route: '/archie/',
   file: 'archie/index.html',
-  head: head({
+  head: seoHead('/archie/', {
     title: 'Archie — the AgentWorth mascot, and what he digs up',
     description:
       "Archie is the hound with the headlamp who reads the session logs your AI coding agents already left on disk. Try his kit and his four colourways, and see the three things he fetches: forgotten decisions, the last handoff, and the questions still open.",
@@ -454,7 +522,7 @@ pages.push({
 pages.push({
   route: '/404/',
   file: '404.html',
-  head: head({
+  head: seoHead('/404/', {
     title: 'Not found — AgentWorth',
     description: 'No page at that address. The reference lists every command, route and MCP tool.',
     canonical: `${SITE}/404/`,
@@ -468,7 +536,7 @@ pages.push({
 pages.push({
   route: '/blog/',
   file: 'blog/index.html',
-  head: head({
+  head: seoHead('/blog/', {
     title: 'Blog — AgentWorth',
     description:
       'Notes from measuring our own coding agents. Every number has a spec or a pull request behind it, and where a measurement is narrow the post says how narrow.',
@@ -487,7 +555,7 @@ pages.push({
             description: 'Notes from measuring our own coding agents.',
             publisher: { '@id': `${SITE}/#org` },
             blogPost: posts.map((p) => ({
-              '@type': 'BlogPosting',
+              '@type': ['BlogPosting', 'Article'],
               '@id': `${SITE}/blog/${p.slug}/#post`,
               headline: p.title,
               url: `${SITE}/blog/${p.slug}/`,
@@ -511,7 +579,7 @@ for (const p of posts) {
   pages.push({
     route: `/blog/${p.slug}/`,
     file: `blog/${p.slug}/index.html`,
-    head: head({
+    head: seoHead(`/blog/${p.slug}/`, {
       title: `${p.title} — AgentWorth`,
       description: p.description,
       canonical: p.canonical || url,
@@ -527,10 +595,10 @@ for (const p of posts) {
           '@graph': [
             ORG,
             {
-              '@type': 'BlogPosting',
+              '@type': ['BlogPosting', 'Article'],
               '@id': `${url}#post`,
               headline: p.title,
-              description: p.description,
+              description: seoFor(`/blog/${p.slug}/`, '', p.description).description,
               url,
               mainEntityOfPage: { '@type': 'WebPage', '@id': url },
               datePublished: isoDate(p.date),
@@ -557,7 +625,7 @@ for (const p of posts) {
 }
 
 for (const p of pages) {
-  write(p.file, page(p.route, p.head));
+  write(p.file, page(p.route, p.head, writeRouteContent(p.route, p.file)));
 }
 console.log(`prerendered ${pages.length} routes`);
 

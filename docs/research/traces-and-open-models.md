@@ -30,7 +30,7 @@ No harness writes raw reasoning. Codex writes `content: null` beside an encrypte
 | --- | --- | --- | --- | --- |
 | Anthropic Messages API | **No.** No `logprobs`/`top_logprobs` parameter exists. | **No.** "No `display` setting returns the raw chain of thought." `redacted_thinking.data` and `signature` are encrypted. You are billed for full thinking tokens you never see. | No. Server reconstructs thinking by decrypting `signature`. | https://platform.claude.com/docs/en/build-with-claude/thinking |
 | OpenAI Responses API | Yes for text `logprobs`/`top_logprobs` (0–5); **not for reasoning tokens.** | **No.** "reasoning tokens are not visible via the API... billed as output tokens." Only `summary` (`auto`/`concise`/`detailed`) and `encrypted_content`. | No. | https://developers.openai.com/api/docs/guides/reasoning |
-| Google Gemini | Not exposed for reasoning. | **No.** `thinking_summaries: auto` gives summaries; thought signatures are "encrypted representations"; docs say raw traces are not exposed. Accounting via `total_thought_tokens`. | No. | https://ai.google.dev/gemini-api/docs/thinking |
+| Google Gemini | Not exposed for reasoning. | **No.** `thinking_summaries: auto` gives summaries; thought signatures are "encrypted representations"; docs say raw traces are not exposed. Accounting via `total_thought_tokens`. | No. | https://aistudio.google.com/docs/thinking |
 
 So: **from all three, a third party gets none of token logprobs, full reasoning, or the exact prompt.** You get token counts and a summary written by a different model.
 
@@ -38,10 +38,10 @@ So: **from all three, a third party gets none of token logprobs, full reasoning,
 
 | Stack | What is exposed | Source |
 | --- | --- | --- |
-| vLLM | `logprobs` (N per output token, **`-1` returns all `vocab_size`**), `prompt_logprobs` (per prompt token, also `-1` for full vocab), `logprob_token_ids` for a targeted subset. | https://docs.vllm.ai/en/latest/api/vllm/sampling_params.html |
+| vLLM | `logprobs` (N per output token, **`-1` returns all `vocab_size`**), `prompt_logprobs` (per prompt token, also `-1` for full vocab), `logprob_token_ids` for a targeted subset. | https://docs.vllm.ai/en/latest/api/vllm/sampling_params/ |
 | llama.cpp `llama-server` | `n_probs` (top-N per generated token), `top_logprobs`, `return_tokens` for raw token ids, `post_sampling_probs`. OpenAI-compatible `/v1/chat/completions`. | https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md |
 | Ollama | `logprobs` + `top_logprobs` (0–20) on both native and OpenAI-compatible APIs since v0.12.11. | https://github.com/ollama/ollama/releases/tag/v0.12.11 |
-| SGLang | `return_logprob`, `logprob_start_len` (0 for prompt logprobs), `top_logprobs_num`, and **`return_hidden_states`** — activations without patching the server. | https://docs.sglang.io/basic_usage/sampling_params.html |
+| SGLang | `return_logprob`, `logprob_start_len` (0 for prompt logprobs), `top_logprobs_num`, and **`return_hidden_states`** — activations without patching the server. | https://docs.sglang.io/docs/basic_usage/sampling_params |
 | Reasoning models | DeepSeek-R1 emits `<think>…</think>`; Qwen3 gates it on `enable_thinking`; vLLM and SGLang ship `--reasoning-parser` for both. The **actual** chain of thought, not a summary. | https://huggingface.co/Qwen/Qwen3-8B |
 
 And you write the prompt, so you know it byte for byte.
@@ -77,12 +77,12 @@ All five keep writing their normal transcripts, so these sessions land in the in
 | Question | Answerable from transcripts alone? | Notes |
 | --- | --- | --- |
 | (a) Asserts facts without checking, how often | **Yes**, and the best question here. A claim with no preceding tool call that could have grounded it is structural, not a judgement. Extends arXiv:2606.09863 to real repos. | https://arxiv.org/abs/2606.09863 |
-| (b) Confidence vs correctness | **No — needs local models.** Hedging text is a weak proxy. Calibration needs logprobs: no closed API gives them, every local stack does. | https://docs.vllm.ai/en/latest/api/vllm/sampling_params.html |
+| (b) Confidence vs correctness | **No — needs local models.** Hedging text is a weak proxy. Calibration needs logprobs: no closed API gives them, every local stack does. | https://docs.vllm.ai/en/latest/api/vllm/sampling_params/ |
 | (c) What survives compaction; does re-injecting change outcomes | **Descriptively yes** — `compactMetadata` gives it free. The *causal* half needs a harness you control that re-injects. | measured |
 | (d) Repo vs model on verified-outcome rate | **Correlation yes, causation no.** Confounded: you pick the model based on the task. Needs randomised assignment within a repo, which the local stack makes cheap. | — |
 | (e) Fixed context cost per session | **Yes, today.** `cache_creation_input_tokens` on a session's first request is system prompt + tools + CLAUDE.md, at 1.25× input. Unpublished; lowest-effort real result here. | https://platform.claude.com/docs/en/build-with-claude/prompt-caching |
 | (f) Do repeated corrections land at source | **Yes.** A repeated correction, then a later `Edit` on `CLAUDE.md`/`AGENTS.md` — both already typed events. Pure transcript work. | measured |
-| Attention, circuits, why it went wrong | **Not from outside a lab** for closed models. SGLang's `return_hidden_states` covers open weights only. | https://docs.sglang.io/basic_usage/sampling_params.html |
+| Attention, circuits, why it went wrong | **Not from outside a lab** for closed models. SGLang's `return_hidden_states` covers open weights only. | https://docs.sglang.io/docs/basic_usage/sampling_params |
 
 Do (a), (e) and (f) first — no new infrastructure, and (e) is a publishable number now.
 
@@ -93,7 +93,7 @@ Do (a), (e) and (f) first — no new infrastructure, and (e) is a publishable nu
 | Choice | What | Why | Source |
 | --- | --- | --- | --- |
 | Model | Qwen3-8B, thinking on; Qwen3-32B if the Lenovo has the VRAM | Real `<think>` CoT, serves locally, documented reasoning parser | https://huggingface.co/Qwen/Qwen3-8B |
-| Serving | SGLang on the Lenovo, OpenAI-compatible endpoint over Tailscale | Only stack giving logprobs *and* `return_hidden_states` in one server | https://docs.sglang.io/basic_usage/sampling_params.html |
+| Serving | SGLang on the Lenovo, OpenAI-compatible endpoint over Tailscale | Only stack giving logprobs *and* `return_hidden_states` in one server | https://docs.sglang.io/docs/basic_usage/sampling_params |
 | Harness | Aider: `OPENAI_API_BASE`, `--model openai/…`, `--llm-history-file` on | One env var, and the only harness that writes the exact prompt to disk | https://aider.chat/docs/llms/openai-compat.html |
 | Adapter records | Per response: rendered prompt, output token ids, per-token logprob + top-5, the `<think>` block, outcome rung | The first four are unobtainable from any closed API | — |
 | Task set | 60–100 tasks from one fixed repo, scored by the ladder plus git/test exit codes | Constant repo removes the (d) confound | — |

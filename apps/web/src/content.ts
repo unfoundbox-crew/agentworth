@@ -12,6 +12,7 @@ export interface Release {
   version: string;
   date: string;
   id: string;
+  hasTag: boolean;
   changeCount: number;
   sections: ChangelogSection[];
 }
